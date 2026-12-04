@@ -117,7 +117,7 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos){
 		for (int j=0;j<MAX_NUMS_BLOQUE_INODO;j++){
 			if (inodo->i_nbloque[j] == 0xFFFF) break;
 			
-			printf("%hu ", inodo->i_nbloque[j]);
+			printf("%hu ", inodos->blq_inodos[dir_inodo].i_nbloque[j]);
 		}
 		printf("\n");
 	
@@ -134,6 +134,10 @@ int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argu
 	// Compruebo la orden solamente, los demás parámetros los relleno para mayor comodidad en el main
 	// info no necesita argumentos
 	// dir no necesita argumentos
-	//
-	// 
+	// bytemap no necesita argumentos
+	// rename necesita dos argumentos
+	// imprimir necesita un argumento
+	// remove necesita un argumento
+	// copy necesita dos argumentos
+	// salir no necesita argumentos
 }
