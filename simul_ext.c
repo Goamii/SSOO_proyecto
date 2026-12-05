@@ -1,14 +1,24 @@
-#include<stdio.h>
-#include<string.h>
-#include<ctype.h>
+/*
+	Programa"Simulación de Sistema Operativo"
+*/
+
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
 #include "cabeceras.h"
 
 #define LONGITUD_COMANDO 100
 
+// enumerados, estructuras, uniones
+typedef enum{
+	INFO=1,DIR,BYTEMAP,RENOMBRAR,IMPRIMIR,REMOVER,COPIAR,SALIR,DESCONOCIDO
+} orden_e; // EXTRA
+
+// prototipos
 void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps);
 int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2);
-int stringAenumerado(char* str);
-void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup);
+orden_e stringAenumerado(char* string); // función EXTRA
+void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup); // INFO ?
 int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, 
               char *nombre);
 void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos);
@@ -33,16 +43,17 @@ int main(){
 	char argumento1[LONGITUD_COMANDO];
 	char argumento2[LONGITUD_COMANDO];
 	 
-	int i,j;
-	unsigned long int m;
+	int i,j = 0;
+	unsigned long int m = 0;
     EXT_SIMPLE_SUPERBLOCK ext_superblock;
     EXT_BYTE_MAPS ext_bytemaps;
     EXT_BLQ_INODOS ext_blq_inodos;
     EXT_ENTRADA_DIR directorio[MAX_FICHEROS];
     EXT_DATOS memdatos[MAX_BLOQUES_DATOS];
     EXT_DATOS datosfich[MAX_BLOQUES_PARTICION];
-    int entradadir;
-    int grabardatos;
+    int entradadir = 0;
+    int grabardatos = 0;
+	int errorComando = 0;
     FILE *fent;
      
     // Lectura del fichero completo de una sola vez
@@ -61,11 +72,18 @@ int main(){
     // Bucle de tratamiento de comandos
     for (;;){
 		do {
+			if(errorComando>0){
+				printf("ERROR: Comando ilegal [bytemap,copiar,dir,info,imprimir,renombrar,
+						remover,salir]\n");
+			}
 		printf (">> ");
 		fflush(stdin); // limpia el buffer
 		fgets(comando, LONGITUD_COMANDO, stdin);
+		errorComando++;
 		// Separar el comando en orden, argumento1, argumento2
-		} while (ComprobarComando(comando,orden,argumento1,argumento2) !=0);
+		} while (ComprobarComando(comando,orden,argumento1,argumento2));
+		errorComando = 0;
+		// utilizar switch-case para designar las distintas instrucciones para los respectivos comandos
 	    if (strcmp(orden,"dir")==0) {
             Directorio(directorio,&ext_blq_inodos);
             continue;
@@ -95,6 +113,7 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos){
 	// Formato
 	printf("Nombre\tTamaño\tInodo\tBloques\t\n");
 	// Tratamiento de datos
+	// en i = 0 se encuentra el directorio padre, por lo que no es necesario mostrarlo
 	for(int i=1;i<MAX_FICHEROS;i++)){
 		
 		// salta la iteración, pasa a un fichero existente con un inodo
@@ -109,7 +128,7 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos){
 		tamanio_fichero = inodos->blq_inodos[dir_inodo].size_fichero;
 		
 		// Imprimo los campos de datos de los ficheros
-		printf("%s\ttamaño:%d\tInodo:%u\tbloques:",
+		printf("%s\ttamaño:%d\tInodo:%u\tbloques: ",
 		nombreFichero,
 		tamanio_fichero,
 		dir_inodo);
@@ -131,13 +150,80 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos){
 }
 
 int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2){
-	// Compruebo la orden solamente, los demás parámetros los relleno para mayor comodidad en el main
+	
 	// info no necesita argumentos
 	// dir no necesita argumentos
 	// bytemap no necesita argumentos
-	// rename necesita dos argumentos
+	// renombrar necesita dos argumentos
 	// imprimir necesita un argumento
-	// remove necesita un argumento
-	// copy necesita dos argumentos
+	// remover necesita un argumento
+	// copiar necesita dos argumentos
 	// salir no necesita argumentos
+	int comandoValido = 0; // 0 si NO es válido y 1 si es válido
+	// el comando será válido siempre y cuando la cantidad de argumentos 
+	// con el respectivo orden se correspondan;
+	int argumentosNecesarios = 0;
+	int argumentosDisponibles = 0;
+	int existenciaDeOrden = 0; // 0 si NO existe y 1 si existe
+	
+	// Variables intermedias
+	char *ordenTEMP = NULL;
+	char *argumento1TEMP = NULL;
+	char *argumento2TEMP = NULL;
+	// Parseo la orden
+	ordenTEMP = strtok(strcomando," ");
+	if(ordenTEMP != NULL && stringAenumerado(ordenTEMP) != DESCONOCIDO) existenciaDeOrden = 1;
+	if(existenciaDeOrden) strcpy(orden,ordenTEMP); else return comandoValido;
+	// Parseo el argumento1
+	argumento1TEMP = strtok(NULL," ");
+	if(argumento1TEMP != NULL && stringAenumerado(argumento1TEMP) != DESCONOCIDO) argumentosDisponibles++;
+	if(argumentosDisponibles == 1) strcpy(argumento1,argumento1TEMP);
+	// Parseo el argumento2
+	argumento2TEMP = strtok(NULL," ");
+	if(argumento2TEMP != NULL && stringAenumerado(argumento2TEMP) != DESCONOCIDO) argumentosDisponibles++;
+	if(argumentosDisponibles == 2) strcpy(argumento2,argumento2TEMP);
+	// compruebo si hay más de 2 argumentos disponibles
+	if(strtok(NULL," ") != NULL) return comandoValido;
+	// compruebo si corresponden la cantidad de argumentos disponibles con los necesarios
+	switch(stringAenumerado(orden)){
+		case INFO,DIR,BYTEMAP,SALIR:
+			argumentosNecesarios = 0;
+			if(argumentosDisponibles == argumentosNecesarios) comandoValido = 1;
+		break;
+		case IMPRIMIR,REMOVER:
+			argumentosNecesarios = 1;
+			if(argumentosDisponibles == argumentosNecesarios) comandoValido = 1;
+		break;
+		case RENOMBRAR,COPIAR:
+			argumentosNecesarios = 2;
+			if(argumentosDisponibles == argumentosNecesarios) comandoValido = 1;
+		break;
+	}
+	
+	return comandoValido;
+}
+
+orden_e stringAenumerado(char* string){
+	
+	orden_e elementoEnumerado = DESCONOCIDO;
+	
+	if(!strcasecmp(string,"INFO")){
+		elementoEnumerado = INFO;
+	}else if(!strcasecmp(string,"DIR")){
+		elementoEnumerado = DIR;
+	}else if(!strcasecmp(string,"BYTEMAP")){
+		elementoEnumerado = BYTEMAP;
+	}else if(!strcasecmp(string,"RENOMBRAR")){
+		elementoEnumerado = RENOMBRAR;
+	}else if(!strcasecmp(string,"IMPRIMIR")){
+		elementoEnumerado = IMPRIMIR;
+	}else if(!strcasecmp(string,"REMOVER")){
+		elementoEnumerado = REMOVER;
+	}else if(!strcasecmp(string,"COPIAR")){
+		elementoEnumerado = COPIAR;
+	}else{
+		elementoEnumerado = SALIR;
+	}
+	
+	return elementoEnumerado;
 }
