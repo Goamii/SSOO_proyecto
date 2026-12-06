@@ -15,17 +15,17 @@ typedef enum{
 } orden_e; // EXTRA
 
 // prototipos
-void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps);
+void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps); // BYTEMAP
 int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2);
 orden_e stringAenumerado(char* string); // función EXTRA
 void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup); // INFO ?
 int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, 
-              char *nombre);
+              char *nombre); // función invocada en función copiar, renombrar, borrar y copiar
 void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos);
 int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, 
               char *nombreantiguo, char *nombrenuevo);
 int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, 
-             EXT_DATOS *memdatos, char *nombre)
+             EXT_DATOS *memdatos, char *nombre); // IMPRIMIR
 int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
            EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,
            char *nombre,  FILE *fich);
@@ -70,11 +70,11 @@ int main(){
     memcpy(&memdatos,(EXT_DATOS *)&datosfich[4],MAX_BLOQUES_DATOS*SIZE_BLOQUE);
      
     // Bucle de tratamiento de comandos
-    for (;;){
+    for (;;){ // hasta cuánto dura el bucle ? // para ello sería mejor utilizar un while
 		do {
 			if(errorComando>0){
-				printf("ERROR: Comando ilegal [bytemap,copiar,dir,info,imprimir,renombrar,
-						remover,salir]\n");
+				printf("ERROR: Comando ilegal [bytemap,copiar,dir,info,imprimir,renombrar,");
+				printf("remover,salir]\n");
 			}
 		printf (">> ");
 		fflush(stdin); // limpia el buffer
@@ -89,7 +89,7 @@ int main(){
             continue;
             }
         ...
-        // Escritura de metadatos en comandos rename, remove, copy     
+        // Escritura de metadatos en comandos renombrar, remover, copiar    
         Grabarinodosydirectorio(&directorio,&ext_blq_inodos,fent);
         GrabarByteMaps(&ext_bytemaps,fent);
         GrabarSuperBloque(&ext_superblock,fent);
@@ -114,10 +114,10 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos){
 	printf("Nombre\tTamaño\tInodo\tBloques\t\n");
 	// Tratamiento de datos
 	// en i = 0 se encuentra el directorio padre, por lo que no es necesario mostrarlo
-	for(int i=1;i<MAX_FICHEROS;i++)){
+	for(int i=1;i<MAX_FICHEROS;i++){
 		
 		// salta la iteración, pasa a un fichero existente con un inodo
-		if (directorio[i].dir_inodo == 0xFFFF) continue;
+		if (directorio[i].dir_inodo == NULL_INODO) continue;
 		
 		// Obtengo el nombre de fichero
 		nombreFichero = (char*)malloc(sizeof(directorio[i].dir_nfich));
@@ -134,7 +134,7 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos){
 		dir_inodo);
 		// Imprimo todos los bloques disponibles asociados al fichero
 		for (int j=0;j<MAX_NUMS_BLOQUE_INODO;j++){
-			if (inodo->i_nbloque[j] == 0xFFFF) break;
+			if (inodo->i_nbloque[j] == NULL_BLOQUE) break;
 			
 			printf("%hu ", inodos->blq_inodos[dir_inodo].i_nbloque[j]);
 		}
@@ -207,6 +207,10 @@ orden_e stringAenumerado(char* string){
 	
 	orden_e elementoEnumerado = DESCONOCIDO;
 	
+	if(string == NULL){
+		return elementoEnumerado;
+	}
+	
 	if(!strcasecmp(string,"INFO")){
 		elementoEnumerado = INFO;
 	}else if(!strcasecmp(string,"DIR")){
@@ -226,4 +230,61 @@ orden_e stringAenumerado(char* string){
 	}
 	
 	return elementoEnumerado;
+}
+
+void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup){
+	// destinado al comando info
+	printf("Bloque %u Bytes\n",psup->s_block_size);
+	printf("inodos particion = %u\n",psup->s_inodes_count);
+	printf("inodos libres = %u\n",psup->s_free_inodes_count);
+	printf("Bloques particion = %u\n",psup->s_blocks_count);
+	printf("Bloques libres = %u\n",psup->s_free_blocks_count);
+	printf("Primer bloque de datos = %u\n",psup->s_first_data_block);
+}
+
+void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps){
+	// destinado al comando bytemaps
+	
+	// imprimo por pantalla los inodos
+	printf("Inodos :")
+	for(int i=0;i<MAX_INODOS;i++){
+		printf("%hhu ",ext_bytemaps->bmap_inodos[i]);
+	}
+	printf("\n");
+	// imprimo por pantalla los bloques
+	printf("Bloques [0-25] :");
+	for(int j=0;i<25;j++){
+		printf("%hhu ",ext_bytemaps->bmap_bloques[j]);
+	}
+	printf("\n");
+}
+
+int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre){
+	// Función invocable en las funciones copiar, renombrar, borrar y copiar
+	// Variables intermedias
+	int nombreExistente = 0; // 0 si no existe, 1 si existe
+	int inodoExistente = 0; // 0 si no existe, 1 si existe
+	unsigned short int dir_inodo = 0;
+	int bloqueExistente = 0; // 0 si no existe, 1 si existe
+	// recorro el directorio entero para encontrar coincidencias con su nombre
+	for (int i=0;i<MAX_FICHEROS;i++){
+		if(!strcasecmp(directorio[i].dir_nfich,nombre)){
+			nombreExistente = 1;
+			if((dir_inodo = directorio[i].dir_inodo) != NULL_INODO && dir_inodo<=MAX_INODOS) inodoExistente = 1;
+			i = MAX_FICHEROS; // se acaba el bucle para ahorrar iteraciones
+		}
+	}
+	if(!nombreExistente || !inodoExistente){
+		printf("ERROR: Fichero %s no encontrado\n",nombre);
+		return 0;
+	}
+	// Compruebo la existencia de algún bloque de datos asociado al fichero
+	if(inodos->blq_inodos[dir_inodo].i_nbloque[0] != NULL_BLOQUE) bloqueExistente = 1;
+	// con las 3 condiciones recogidas, ahora sí compruebo si la operación es correcta
+	if(nombreExistente && inodoExistente && bloqueExistente){
+		return 1; 
+	}else{
+		printf("ERROR: Fichero %s no encontrado\n",nombre);
+		return 0;
+	} 
 }
