@@ -83,15 +83,15 @@ int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argu
 	switch(stringAenumerado(orden)){
 		case INFO,DIR,BYTEMAP,SALIR:
 			argumentosNecesarios = 0;
-			if(argumentosDisponibles == argumentosNecesarios) comandoValido = 1;
+			comandoValido = (argumentosDisponibles == argumentosNecesarios); // OPTIMIZADO
 		break;
 		case IMPRIMIR,REMOVER:
 			argumentosNecesarios = 1;
-			if(argumentosDisponibles == argumentosNecesarios) comandoValido = 1;
+			comandoValido = (argumentosDisponibles == argumentosNecesarios); // OPTIMIZADO
 		break;
 		case RENOMBRAR,COPIAR:
 			argumentosNecesarios = 2;
-			if(argumentosDisponibles == argumentosNecesarios) comandoValido = 1;
+			comandoValido = (argumentosDisponibles == argumentosNecesarios); // OPTIMIZADO
 		break;
 	}
 	
