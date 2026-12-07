@@ -36,7 +36,7 @@ int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
 void Grabarinodosydirectorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, FILE *fich);
 void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich);
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich);
-void GrabarDatos(EXT_DATOS *memdatos, FILE *fich);
+void GrabarDatos(EXT_DATOS *memdatos, FILE *fich); // ✓
 
 int main(){
 	char comando[LONGITUD_COMANDO]; // es un array, ya de por sí es un puntero
@@ -45,15 +45,16 @@ int main(){
 	char argumento2[LONGITUD_COMANDO];
 	 
 	int i,j = 0;
-	unsigned long int m = 0;
+	// cuál es el uso de declarar otro parámetro dedicado para iterar ? // solo hay un bucle con uso de dicho parámetro
+	unsigned long int m = 0; // Para qué sirve ?
     EXT_SIMPLE_SUPERBLOCK ext_superblock;
     EXT_BYTE_MAPS ext_bytemaps;
     EXT_BLQ_INODOS ext_blq_inodos;
     EXT_ENTRADA_DIR directorio[MAX_FICHEROS];
     EXT_DATOS memdatos[MAX_BLOQUES_DATOS];
     EXT_DATOS datosfich[MAX_BLOQUES_PARTICION];
-    int entradadir = 0;
-    int grabardatos = 0;
+    int entradadir = 0; // para qué sirve ?
+    int grabardatos = 0; // para qué sirve ?
 	int errorComando = 0;
     FILE *fent;
      
@@ -61,14 +62,16 @@ int main(){
     ...
     
     fent = fopen("particion.bin","r+b");
-    fread(&datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fent);    
-     
-     
+    fread(&datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fent); // parámetro mal aplicado
+    
+    
     memcpy(&ext_superblock,(EXT_SIMPLE_SUPERBLOCK *)&datosfich[0], SIZE_BLOQUE);
-    memcpy(&directorio,(EXT_ENTRADA_DIR *)&datosfich[3], SIZE_BLOQUE);
-    memcpy(&ext_bytemaps,(EXT_BLQ_INODOS *)&datosfich[1], SIZE_BLOQUE);
+    memcpy(directorio,(EXT_ENTRADA_DIR *)&datosfich[3], SIZE_BLOQUE); 
+	// al introducir el parámetro directorio no hace falta aplicarle el &, ya es una dirección de memoria
+    memcpy(&ext_bytemaps,(EXT_BLQ_INODOS *)&datosfich[1], SIZE_BLOQUE); // Cast mal hecho, debería ser (EXT_BYTE_MAPS *)
     memcpy(&ext_blq_inodos,(EXT_BLQ_INODOS *)&datosfich[2], SIZE_BLOQUE);
-    memcpy(&memdatos,(EXT_DATOS *)&datosfich[4],MAX_BLOQUES_DATOS*SIZE_BLOQUE);
+    memcpy(memdatos,(EXT_DATOS *)&datosfich[4],MAX_BLOQUES_DATOS*SIZE_BLOQUE);
+	// mismo caso que copiar el directorio
      
     // Bucle de tratamiento de comandos
     for (;;){ // hasta cuánto dura el bucle ? // para ello sería mejor utilizar un while
@@ -78,7 +81,7 @@ int main(){
 				printf("remover,salir]\n");
 			}
 		printf (">> ");
-		fflush(stdin); // limpia el buffer
+		fflush(stdin); // limpia el buffer de la terminal
 		fgets(comando, LONGITUD_COMANDO, stdin);
 		errorComando++;
 		// Separar el comando en orden, argumento1, argumento2
@@ -92,14 +95,15 @@ int main(){
         ...
         // Escritura de metadatos en comandos renombrar, remover, copiar    
         Grabarinodosydirectorio(&directorio,&ext_blq_inodos,fent);
+		// parámetro mal aplicado no hace falta indicarle su dirección de memoria al directorio
         GrabarByteMaps(&ext_bytemaps,fent);
         GrabarSuperBloque(&ext_superblock,fent);
-        if (grabardatos) GrabarDatos(&memdatos,fent);
+        if (grabardatos) GrabarDatos(&memdatos,fent); // parámetro mal aplicado
         grabardatos = 0;
         //Si el comando es salir se habrán escrito todos los metadatos
         //faltan los datos y cerrar
         if (strcmp(orden,"salir")==0){
-			GrabarDatos(&memdatos,fent);
+			GrabarDatos(&memdatos,fent); // parámetro mal aplicado
             fclose(fent);
             return 0;
         }
@@ -107,6 +111,8 @@ int main(){
 }
 
 void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos){
+	// destinado al comando directorio
+	
 	// Variables intermedias
 	char* nombreFichero = NULL;
 	int tamanio_fichero = 0;
@@ -235,6 +241,7 @@ orden_e stringAenumerado(char* string){
 
 void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup){
 	// destinado al comando info
+	
 	printf("Bloque %u Bytes\n",psup->s_block_size);
 	printf("inodos particion = %u\n",psup->s_inodes_count);
 	printf("inodos libres = %u\n",psup->s_free_inodes_count);
@@ -253,8 +260,8 @@ void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps){
 	}
 	printf("\n");
 	// imprimo por pantalla los bloques
-	printf("Bloques [0-25] :");
-	for(int j=0;i<25;j++){
+	printf("Bloques [0-24] :");
+	for(int j=0;j<25;j++){
 		printf("%hhu ",ext_bytemaps->bmap_bloques[j]);
 	}
 	printf("\n");
@@ -262,11 +269,12 @@ void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps){
 
 int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre){
 	// Función invocable en las funciones copiar, renombrar, borrar y copiar
+	
 	// Variables intermedias
 	int nombreExistente = 0; // 0 si no existe, 1 si existe
 	int inodoExistente = 0; // 0 si no existe, 1 si existe
 	unsigned short int dir_inodo = 0;
-	int numeroDirectorio = 0;
+	int indiceDirectorio = 0;
 	int bloqueExistente = 0; // 0 si no existe, 1 si existe
 	// recorro el directorio entero para encontrar coincidencias con su nombre
 	for (int i=0;i<MAX_FICHEROS;i++){
@@ -274,7 +282,7 @@ int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre)
 			nombreExistente = 1;
 			if((dir_inodo = directorio[i].dir_inodo) != NULL_INODO && dir_inodo<=MAX_INODOS){
 				inodoExistente = 1;
-				numeroDirectorio = i;
+				indiceDirectorio = i;
 			}
 			i = MAX_FICHEROS; // se acaba el bucle para ahorrar iteraciones
 		}
@@ -287,7 +295,7 @@ int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre)
 	if(inodos->blq_inodos[dir_inodo].i_nbloque[0] != NULL_BLOQUE) bloqueExistente = 1;
 	// con las 3 condiciones recogidas, ahora sí compruebo si la operación es correcta
 	if(nombreExistente && inodoExistente && bloqueExistente){
-		return numeroDirectorio; 
+		return indiceDirectorio; 
 	}else{
 		printf("ERROR: Fichero %s no encontrado\n",nombre);
 		return NULL_INODO;
@@ -295,6 +303,8 @@ int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre)
 }
 
 int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombreantiguo, char *nombrenuevo){
+	// destinado al comando renombrar
+	
 	// Variables intermedias
 	int numeroDirectorio = 0;
 	// Busco el fichero para poder renombrarlo
@@ -303,9 +313,20 @@ int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombrea
 		directorio[numeroDirectorio].dir_nfich = nombrenuevo;
 	}else if( strlen(nombrenuevo)<LEN_NFICH ){
 		printf("ERROR: Fichero %s no encontrado\n",nombre);
-		return NULL_INODO;
+		return NULL_INODO; // especifica el tipo de error sobre fichero no encontrado
 	}else{
-		printf("ERROR: Fichero con nombre más largo de lo permitido length<%d",LEN_NFICH);
-		return LEN_NFICH;
+		printf("ERROR: Fichero con nombre más largo de lo permitido length<%d\n",LEN_NFICH);
+		return LEN_NFICH; // especifica el tipo de error en este caso por la longitud del nombre
 	}
+}
+
+void GrabarDatos(EXT_DATOS *memdatos, FILE *fich){
+	// Variables procedurales
+	EXT_DATOS datosfich[MAX_BLOQUES_PARTICION];
+	// obtengo los datos del fichero
+	fread(datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fich);
+	// sobreescribo los datos actualizados de la estructura de proceso a los datos obtenidos del fichero
+	memcpy((EXT_DATOS *)&datosfich[4],memdatos,MAX_BLOQUES_DATOS*SIZE_BLOQUE);
+	// Actualizo los datos del fichero
+	fwrite(datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fich);
 }
