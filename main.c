@@ -43,7 +43,7 @@ int main(){
 	char argumento1[LONGITUD_COMANDO];
 	char argumento2[LONGITUD_COMANDO];
 	 
-	int i,j = 0;
+	int i,j = 0; 
 	unsigned long int m = 0;
     EXT_SIMPLE_SUPERBLOCK ext_superblock;
     EXT_BYTE_MAPS ext_bytemaps;

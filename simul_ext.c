@@ -15,15 +15,15 @@ typedef enum{
 } orden_e; // EXTRA
 
 // prototipos
-void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps); // BYTEMAP
-int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2);
-orden_e stringAenumerado(char* string); // función EXTRA
-void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup); // INFO ?
+void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps); // BYTEMAP ✓
+int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2); // ✓
+orden_e stringAenumerado(char* string); // función EXTRA ✓
+void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup); // INFO ? ✓
 int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, 
-              char *nombre); // función invocada en función copiar, renombrar, borrar y copiar
-void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos);
+              char *nombre); // función invocada en función copiar, renombrar y borrar ✓
+void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos); // ✓
 int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, 
-              char *nombreantiguo, char *nombrenuevo);
+              char *nombreantiguo, char *nombrenuevo); // ✓
 int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, 
              EXT_DATOS *memdatos, char *nombre); // IMPRIMIR
 int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
@@ -32,6 +32,7 @@ int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
 int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
            EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,
            EXT_DATOS *memdatos, char *nombreorigen, char *nombredestino,  FILE *fich);
+// Funciones que sirven para la escritura de metadatos
 void Grabarinodosydirectorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, FILE *fich);
 void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich);
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich);
@@ -58,7 +59,7 @@ int main(){
      
     // Lectura del fichero completo de una sola vez
     ...
-     
+    
     fent = fopen("particion.bin","r+b");
     fread(&datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fent);    
      
@@ -265,26 +266,46 @@ int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre)
 	int nombreExistente = 0; // 0 si no existe, 1 si existe
 	int inodoExistente = 0; // 0 si no existe, 1 si existe
 	unsigned short int dir_inodo = 0;
+	int numeroDirectorio = 0;
 	int bloqueExistente = 0; // 0 si no existe, 1 si existe
 	// recorro el directorio entero para encontrar coincidencias con su nombre
 	for (int i=0;i<MAX_FICHEROS;i++){
 		if(!strcasecmp(directorio[i].dir_nfich,nombre)){
 			nombreExistente = 1;
-			if((dir_inodo = directorio[i].dir_inodo) != NULL_INODO && dir_inodo<=MAX_INODOS) inodoExistente = 1;
+			if((dir_inodo = directorio[i].dir_inodo) != NULL_INODO && dir_inodo<=MAX_INODOS){
+				inodoExistente = 1;
+				numeroDirectorio = i;
+			}
 			i = MAX_FICHEROS; // se acaba el bucle para ahorrar iteraciones
 		}
 	}
 	if(!nombreExistente || !inodoExistente){
 		printf("ERROR: Fichero %s no encontrado\n",nombre);
-		return 0;
+		return NULL_INODO;
 	}
 	// Compruebo la existencia de algún bloque de datos asociado al fichero
 	if(inodos->blq_inodos[dir_inodo].i_nbloque[0] != NULL_BLOQUE) bloqueExistente = 1;
 	// con las 3 condiciones recogidas, ahora sí compruebo si la operación es correcta
 	if(nombreExistente && inodoExistente && bloqueExistente){
-		return 1; 
+		return numeroDirectorio; 
 	}else{
 		printf("ERROR: Fichero %s no encontrado\n",nombre);
-		return 0;
+		return NULL_INODO;
 	} 
+}
+
+int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombreantiguo, char *nombrenuevo){
+	// Variables intermedias
+	int numeroDirectorio = 0;
+	// Busco el fichero para poder renombrarlo
+	if( (numeroDirectorio = BuscaFich(directorio,inodos,nombreantiguo)) != NULL_INODO
+		&& (strlen(nombrenuevo)<LEN_NFICH) ){
+		directorio[numeroDirectorio].dir_nfich = nombrenuevo;
+	}else if( strlen(nombrenuevo)<LEN_NFICH ){
+		printf("ERROR: Fichero %s no encontrado\n",nombre);
+		return NULL_INODO;
+	}else{
+		printf("ERROR: Fichero con nombre más largo de lo permitido length<%d",LEN_NFICH);
+		return LEN_NFICH;
+	}
 }
