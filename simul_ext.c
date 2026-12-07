@@ -6,16 +6,17 @@
 #include <string.h>
 #include <ctype.h>
 #include "cabeceras.h"
+#include "funciones.h"
 
 #define LONGITUD_COMANDO 100
 
 // enumerados, estructuras, uniones
 typedef enum{
-	INFO=1,DIR,BYTEMAP,RENOMBRAR,IMPRIMIR,REMOVER,COPIAR,SALIR,DESCONOCIDO
+	INFO=1,DIR,BYTEMAPS,RENOMBRAR,IMPRIMIR,REMOVER,COPIAR,SALIR,DESCONOCIDO
 } orden_e; // EXTRA
 
 // prototipos
-void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps); // BYTEMAP ✓
+void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps); // BYTEMAPS ✓
 int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2); // ✓
 orden_e stringAenumerado(char* string); // función EXTRA ✓
 void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup); // INFO ? ✓
@@ -218,19 +219,19 @@ orden_e stringAenumerado(char* string){
 		return elementoEnumerado;
 	}
 	
-	if(!strcasecmp(string,"INFO")){
+	if(!strcmp(string,"info")){
 		elementoEnumerado = INFO;
-	}else if(!strcasecmp(string,"DIR")){
+	}else if(!strcmp(string,"dir")){
 		elementoEnumerado = DIR;
-	}else if(!strcasecmp(string,"BYTEMAP")){
-		elementoEnumerado = BYTEMAP;
-	}else if(!strcasecmp(string,"RENOMBRAR")){
+	}else if(!strcmp(string,"bytemaps")){
+		elementoEnumerado = BYTEMAPS;
+	}else if(!strcmp(string,"renombrar")){
 		elementoEnumerado = RENOMBRAR;
-	}else if(!strcasecmp(string,"IMPRIMIR")){
+	}else if(!strcmp(string,"imprimir")){
 		elementoEnumerado = IMPRIMIR;
-	}else if(!strcasecmp(string,"REMOVER")){
+	}else if(!strcmp(string,"remover")){
 		elementoEnumerado = REMOVER;
-	}else if(!strcasecmp(string,"COPIAR")){
+	}else if(!strcmp(string,"copiar")){
 		elementoEnumerado = COPIAR;
 	}else{
 		elementoEnumerado = SALIR;
@@ -325,7 +326,7 @@ void GrabarDatos(EXT_DATOS *memdatos, FILE *fich){
 	EXT_DATOS datosfich[MAX_BLOQUES_PARTICION];
 	// obtengo los datos del fichero
 	fread(datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fich);
-	// sobreescribo los datos actualizados de la estructura de proceso a los datos obtenidos del fichero
+	// sobreescribo los datos actualizados de la estructura de proceso memdatos a los datos obtenidos del fichero
 	memcpy((EXT_DATOS *)&datosfich[4],memdatos,MAX_BLOQUES_DATOS*SIZE_BLOQUE);
 	// Actualizo los datos del fichero
 	fwrite(datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fich);

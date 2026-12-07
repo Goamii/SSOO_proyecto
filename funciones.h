@@ -106,19 +106,19 @@ orden_e stringAenumerado(char* string){
 		return elementoEnumerado;
 	}
 	
-	if(!strcasecmp(string,"INFO")){
+	if(!strcmp(string,"info")){
 		elementoEnumerado = INFO;
-	}else if(!strcasecmp(string,"DIR")){
+	}else if(!strcmp(string,"dir")){
 		elementoEnumerado = DIR;
-	}else if(!strcasecmp(string,"BYTEMAP")){
-		elementoEnumerado = BYTEMAP;
-	}else if(!strcasecmp(string,"RENOMBRAR")){
+	}else if(!strcmp(string,"bytemaps")){
+		elementoEnumerado = BYTEMAPS;
+	}else if(!strcmp(string,"renombrar")){
 		elementoEnumerado = RENOMBRAR;
-	}else if(!strcasecmp(string,"IMPRIMIR")){
+	}else if(!strcmp(string,"imprimir")){
 		elementoEnumerado = IMPRIMIR;
-	}else if(!strcasecmp(string,"REMOVER")){
+	}else if(!strcmp(string,"remover")){
 		elementoEnumerado = REMOVER;
-	}else if(!strcasecmp(string,"COPIAR")){
+	}else if(!strcmp(string,"copiar")){
 		elementoEnumerado = COPIAR;
 	}else{
 		elementoEnumerado = SALIR;
