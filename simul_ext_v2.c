@@ -41,6 +41,10 @@ int main(){
      //...
      
      fent = fopen("particion.bin","r+b");
+	 if(fent==NULL){
+		printf("ERROR: Archivo no encontrado\n");
+		return 1;
+	 }
      fread(datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fent);    
      
      
@@ -56,21 +60,50 @@ int main(){
 			 printf (">> ");
 			 fflush(stdin);
 			 fgets(comando, LONGITUD_COMANDO, stdin);
-		 } while (ComprobarComando(comando,orden,argumento1,argumento2) !=0);
+			 
+			 i = ComprobarComando(comando,orden,argumento1,argumento2);
+			 
+			 if(i==1){
+				 printf("ERROR: Comando ilegal [bytemaps,copy,dir,info,imprimir,rename,remove,salir]\n");
+			 }else if(i==2){
+				 printf("ERROR: Demasiados argumentos para este comando\n");
+			 }else if(i==3){
+				 printf("ERROR: No hay suficientes argumentos para este comando\n");
+			 }
+		 } while(i!=0);
+		 
+		 if(strcmp(orden,"info")==0){
+			 LeeSuperBloque(&ext_superblock);
+			 continue;
+		 }
+		 
+		 if(strcmp(orden,"bytemaps")==0){
+			 Printbytemaps(&ext_bytemaps);
+			 continue;
+		 }
 	     
 		 if (strcmp(orden,"dir")==0) {
             Directorio(directorio,&ext_blq_inodos);
             continue;
          }
-         //...
 		 
+		 if (strcmp(orden,"rename")==0) {
+            if(Renombrar(directorio,&ext_blq_inodos,argumento1,argumento2)!=0){
+				continue;
+			}
+         }
+		 
+		 if (strcmp(orden,"imprimir")==0) {
+            Imprimir(directorio,&ext_blq_inodos, memdatos, argumento1);
+            continue;
+         }
 		 
          // Escritura de metadatos en comandos rename, remove, copy     
          Grabarinodosydirectorio(directorio,&ext_blq_inodos,fent);
          GrabarByteMaps(&ext_bytemaps,fent);
          GrabarSuperBloque(&ext_superblock,fent);
          if (grabardatos){
-			 GrabarDatos(memdatos,fent);
+			GrabarDatos(memdatos,fent);
 			grabardatos = 0;
 		 }
            
@@ -93,7 +126,7 @@ int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argu
 	char* token = strtok (strcomando, " \n");
 	
 	if(token == NULL){
-		return 1; //no hay comando
+		return -1; //no hay comando
 	}
 	strcpy(orden,token);
 	
@@ -107,7 +140,7 @@ int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argu
 			strcpy(argumento2,token);
 			token = strtok (NULL, " \n");
 			if(token != NULL){
-				return 1; //Hay demasiados argumentos
+				return 2; //Hay demasiados argumentos
 			}
 		}
 	}
@@ -115,42 +148,122 @@ int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argu
 	if(strcmp(orden,"info")==0 || strcmp(orden,"bytemaps")==0 || strcmp(orden,"dir")==0 || strcmp(orden,"salir")==0){
 		if(argumento1[0]=='\0'){
 			return 0;
+		}else{
+			return 2;
 		}
 	}
 	
 	if(strcmp(orden,"imprimir")==0 || strcmp(orden,"remove")==0){
 		if(argumento1[0]!='\0' && argumento2[0]=='\0'){
 			return 0;
+		}else if(argumento1[0]=='\0'){
+			return 3;//Muy pocos argumentos
+		}else if(argumento2[0]!='\0'){
+			return 2;
 		}
 	}
 	
 	if(strcmp(orden,"rename")==0 || strcmp(orden,"copy")==0){
 		if(argumento1[0]!='\0' && argumento2[0]!='\0'){
 			return 0;
+		}else{
+			return 3;//Muy pocos argumentos
 		}
 	}
 	
-	return 1;
+	return 1;//Comando ilegal
 }
 
 void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps){
-	
+	printf("Inodos: ");
+	for(int i=0; i<MAX_INODOS; i++){
+		printf("%d ", ext_bytemaps->bmap_inodos[i]);
+	}
+	printf("\nBloques [0-25]: ");
+	for(int i=0; i<25; i++){
+		printf("%d ", ext_bytemaps->bmap_bloques[i]);
+	}
+	printf("\n");
 }
 
 void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup){
-	
+	printf("Bloque %d Bytes\n", psup->s_block_size);
+	printf("inodos particion = %d\n", psup->s_inodes_count);
+	printf("inodos libres = %d\n", psup->s_free_inodes_count);
+	printf("Bloques particion = %d\n", psup->s_blocks_count);
+	printf("Bloques libres = %d\n", psup->s_free_blocks_count);
+	printf("Primer bloque de datos = %d\n", psup->s_first_data_block);
 }
+
 int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre){
 	
+	//Evitamos revisar el directorio raíz
+	for(int i=1; i<MAX_FICHEROS; i++){
+		if(directorio[i].dir_inodo!=NULL_INODO){
+			if(strcmp(directorio[i].dir_nfich,nombre)==0){
+				return i;//Si lo encuentra devuelve la entrada en el directorio
+			}
+		}
+	}
+	
+	return -1;//si no lo ha encontrado devuelve -1
 }
 void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos){
-	
+	//No se debe mostrar la entrada del directorio raíz, es decir la entrada 0 del directorio, por lo que el bucle empieza en 1  
+	for(int i=1; i<MAX_FICHEROS; i++){
+		if(directorio[i].dir_inodo!=NULL_INODO){
+			printf("%s\ttamanio:%d\tinodo:%d bloques:", directorio[i].dir_nfich, inodos->blq_inodos[directorio[i].dir_inodo].size_fichero, directorio[i].dir_inodo);
+			for(int j=0; j<MAX_NUMS_BLOQUE_INODO; j++){
+				if(inodos->blq_inodos[directorio[i].dir_inodo].i_nbloque[j]!=NULL_BLOQUE){
+					printf(" %d",inodos->blq_inodos[directorio[i].dir_inodo].i_nbloque[j]);
+				}
+			}
+			printf("\n");
+		}
+	}
 }
+
 int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombreantiguo, char *nombrenuevo){
 	
+	int entradaNombre=BuscaFich(directorio, inodos, nombreantiguo);
+	
+	if(entradaNombre == -1){
+		printf("ERROR: Fichero %s no encontrado\n", nombreantiguo);
+		return 1;
+	}
+	if(BuscaFich(directorio, inodos, nombrenuevo)>=0){
+		printf("ERROR: El fichero %s ya existe\n", nombrenuevo);
+		return 1;
+	}
+	
+	strcpy(directorio[entradaNombre].dir_nfich,nombrenuevo);
+	
+	return 0;
 }
+
+
 int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, EXT_DATOS *memdatos, char *nombre){
 	
+	int entrada=BuscaFich(directorio,inodos,nombre);
+	
+	if(entrada==-1){
+		printf("ERROR: Fichero %s no encontrado\n", nombre);
+		return 1;
+	}
+	
+	int inodo=directorio[entrada].dir_inodo;
+	
+	for(int i=0; i<MAX_NUMS_BLOQUE_INODO; i++){
+		int bloque=inodos->blq_inodos[inodo].i_nbloque[i];
+		if(bloque!=NULL_BLOQUE){
+			int bloqueDatos=bloque-PRIM_BLOQUE_DATOS;//Esto es necesario porque memdatos guarda los bloques empezando por el primer bloque de datos, es decir el 4
+			printf("%s", memdatos[bloqueDatos].dato);
+		}
+	}
+	
+	printf("\n");
+	
+	return 0;
 }
 int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock, char *nombre,  FILE *fich){
 	
