@@ -98,6 +98,19 @@ int main(){
             continue;
          }
 		 
+		 if (strcmp(orden,"remove")==0) {
+            if(Borrar(directorio, &ext_blq_inodos, &ext_bytemaps, &ext_superblock, argumento1, fent)!=0){
+				continue;
+			}
+         }
+		 
+		 if (strcmp(orden,"copy")==0) {
+            if(Copiar(directorio, &ext_blq_inodos, &ext_bytemaps, &ext_superblock, memdatos, argumento1, argumento2, fent)!=0){
+				continue;
+			}
+			grabardatos=1;
+         }
+		 
          // Escritura de metadatos en comandos rename, remove, copy     
          Grabarinodosydirectorio(directorio,&ext_blq_inodos,fent);
          GrabarByteMaps(&ext_bytemaps,fent);
@@ -267,19 +280,114 @@ int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, EXT_DATOS *mem
 }
 int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock, char *nombre,  FILE *fich){
 	
+	int entrada=BuscaFich(directorio,inodos,nombre);
+	
+	if(entrada==-1){
+		printf("ERROR: Fichero %s no encontrado\n", nombre);
+		return 1;
+	}
+	
+	int inodo=directorio[entrada].dir_inodo;
+	//0 en el bytemap de inodos
+	ext_bytemaps->bmap_inodos[inodo]=0;
+	
+	//0 en el bytemap de bloques, y NULL_BLOQUE en todos los bloques del inodo
+	for(int i=0; i<MAX_NUMS_BLOQUE_INODO; i++){
+		int bloque=inodos->blq_inodos[inodo].i_nbloque[i];
+		if(bloque!=NULL_BLOQUE){
+			ext_bytemaps->bmap_bloques[bloque]=0;
+			inodos->blq_inodos[inodo].i_nbloque[i]=NULL_BLOQUE;
+			(ext_superblock->s_free_blocks_count)++;
+		}
+	}
+	//tamaño del fichero es 0
+	inodos->blq_inodos[inodo].size_fichero=0;
+	//eliminar la entrada del directorio, poniendo un string vacío en el nombre y el valor NULL_INODO en el número de inodo
+	directorio[entrada].dir_inodo=NULL_INODO;
+	strcpy(directorio[entrada].dir_nfich,"\0");
+	(ext_superblock->s_free_inodes_count)++;
+	
+	return 0;
 }
 int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock, EXT_DATOS *memdatos, char *nombreorigen, char *nombredestino,  FILE *fich){
 	
+	int entrada=BuscaFich(directorio, inodos, nombreorigen);
+	
+	if(entrada == -1){
+		printf("ERROR: Fichero %s no encontrado\n", nombreorigen);
+		return 1;
+	}
+	if(BuscaFich(directorio, inodos, nombredestino)>=0){
+		printf("ERROR: El fichero %s ya existe\n", nombredestino);
+		return 1;
+	}
+	
+	int inodoOrigen=directorio[entrada].dir_inodo;
+	int inodoDestino=-1;
+	
+	for(int i=0; i<MAX_INODOS; i++){
+		if(ext_bytemaps->bmap_inodos[i]==0){
+			inodoDestino=i;
+			break;
+		}
+	}
+	
+	if(inodoDestino==-1){
+		printf("ERROR no ha inodos libres\n");
+		return 1;
+	}
+	
+	//Ocupar el primer inodo libre
+	ext_bytemaps->bmap_inodos[inodoDestino]=1;
+	(ext_superblock->s_free_inodes_count)--;
+	inodos->blq_inodos[inodoDestino].size_fichero=inodos->blq_inodos[inodoOrigen].size_fichero;
+	
+	//Bloques y datos
+	for(int i=0; i<MAX_NUMS_BLOQUE_INODO; i++){
+		inodos->blq_inodos[inodoDestino].i_nbloque[i]=NULL_BLOQUE;
+		if(inodos->blq_inodos[inodoOrigen].i_nbloque[i]!=NULL_BLOQUE){
+			for(int j=PRIM_BLOQUE_DATOS; j<MAX_BLOQUES_PARTICION; j++){
+				if(ext_bytemaps->bmap_bloques[j]==0){
+					inodos->blq_inodos[inodoDestino].i_nbloque[i]=j;
+					ext_bytemaps->bmap_bloques[j]=1;
+					(ext_superblock->s_free_blocks_count)--;
+					memcpy(memdatos[j-PRIM_BLOQUE_DATOS].dato,memdatos[inodos->blq_inodos[inodoOrigen].i_nbloque[i]-PRIM_BLOQUE_DATOS].dato, SIZE_BLOQUE);
+					break;
+				}
+			}
+		}
+	}
+	
+	//Entrada
+	for(int i=1; i<MAX_FICHEROS; i++){
+		if(directorio[i].dir_inodo==NULL_INODO){
+			directorio[i].dir_inodo=inodoDestino;
+			strcpy(directorio[i].dir_nfich,nombredestino);
+			break;
+		}
+	}
+	
+	return 0;
 }
 void Grabarinodosydirectorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, FILE *fich){
 	
+	//Grabar inodos (bloque 2)
+	fseek(fich, 2*SIZE_BLOQUE,0);
+	fwrite(inodos,SIZE_BLOQUE,1,fich);
+	
+	//Grabar directorio (bloque 3)
+	fseek(fich, 3*SIZE_BLOQUE,0);
+	fwrite(directorio,SIZE_BLOQUE,1,fich);
 }
 void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich){
-	
+	fseek(fich, SIZE_BLOQUE,0);
+	fwrite(ext_bytemaps,SIZE_BLOQUE,1,fich);
 }
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich){
-	
+	fseek(fich, 0,0);
+	fwrite(ext_superblock,SIZE_BLOQUE,1,fich);
 }
 void GrabarDatos(EXT_DATOS *memdatos, FILE *fich){
-	
+	fseek(fich, PRIM_BLOQUE_DATOS*SIZE_BLOQUE,0);
+	fwrite(memdatos,SIZE_BLOQUE,MAX_BLOQUES_DATOS,fich);
 }
